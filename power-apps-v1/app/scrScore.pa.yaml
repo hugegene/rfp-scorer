@@ -1,0 +1,1249 @@
+Screens:
+  scrScore:
+    Properties:
+      Fill: =RGBA(242, 242, 242, 1)
+      OnVisible: |-
+        =Set(varMe, Lower(User().Email));
+        ClearCollect(colSI, Sort(SystemIntegrators, DisplayOrder));
+        ClearCollect(colAssign, Assignments);
+        Set(varMeRec, LookUp(colAssign, Lower(Trim(Title)) = varMe));
+        Set(varIsAdmin, varMeRec.Role = "Admin");
+        Set(varMyBuckets, Coalesce(varMeRec.Buckets, ""));
+        Set(varMode, If(varIsAdmin, "admin", "evaluator"));
+        Set(varSI, First(colSI).Title);
+        Set(varViewRec, First(Filter(colAssign, Role = "Evaluator")));
+        Set(varBucket, Coalesce(First(Split(varMyBuckets, ";")).Value, "tech"));
+        Set(varLayer, 0);
+        If(varMode = "admin", Refresh(Scores));
+        Set(varSubject, If(varMode = "admin", Lower(Trim(varViewRec.Title)), varMe));
+        Set(varSubjectBuckets, If(varMode = "admin", Coalesce(varViewRec.Buckets, ""), varMyBuckets));
+        If(varMode = "admin" && !((";" & varBucket & ";") in (";" & varSubjectBuckets & ";")),
+            Set(varBucket, Coalesce(First(Split(varSubjectBuckets, ";")).Value, "tech"));
+            Set(varLayer, 0)
+        );
+        Set(varSIRec, LookUp(colSI, Title = varSI));
+        Set(varSub, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Submitted"));
+        Set(varDraft, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Draft"));
+        Set(varState,
+            If(varMode = "admin",
+                If(IsBlank(varSub), "None", If(varDraft.EditState = "Editing", "Editing", "Submitted")),
+                Coalesce(varDraft.EditState, If(IsBlank(varSub), "InProgress", "Submitted"))
+            )
+        );
+        With(
+            {saved: ForAll(
+                Table(ParseJSON(Coalesce(If(varMode = "admin", varSub.Answers, Coalesce(varDraft.Answers, varSub.Answers)), "[]"))),
+                {Key: Text(ThisRecord.Value.Key), Score: Value(ThisRecord.Value.Score), Comment: Text(ThisRecord.Value.Comment)}
+            )},
+            ClearCollect(colAnswers,
+                ForAll(Filter(fxQuestions, !Auto) As q,
+                    {Key: q.Key, Bucket: q.Bucket,
+                     Score: LookUp(saved, Key = q.Key).Score,
+                     Comment: Coalesce(LookUp(saved, Key = q.Key).Comment, "")}
+                )
+            )
+        );
+        Set(varDirty, false)
+    Children:
+      - recHeader:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =0
+            Width: =1366
+            Height: =56
+            Fill: =RGBA(0, 0, 0, 1)
+      - lblTitle:
+          Control: Label
+          Properties:
+            X: =24
+            Y: =0
+            Width: =520
+            Height: =56
+            Text: ="SI Proposal Scoring" & If(varMode = "admin", "   ·   ADMIN", "")
+            Font: =Font.Arial
+            Size: =15
+            Color: =RGBA(255, 255, 255, 1)
+            FontWeight: =FontWeight.Bold
+      - lblUser:
+          Control: Label
+          Properties:
+            X: =560
+            Y: =0
+            Width: =620
+            Height: =56
+            Text: ="Signed in as " & User().FullName
+            Font: =Font.Arial
+            Size: =10
+            Color: =RGBA(191, 191, 191, 1)
+            Align: =Align.Right
+      - btnSwitchMode:
+          Control: Classic/Button
+          Properties:
+            X: =1196
+            Y: =12
+            Width: =150
+            Height: =32
+            Text: =If(varMode = "admin", "My scoring", "Admin view")
+            OnSelect: |-
+              =If(varMode = "evaluator" && varDirty && varState <> "Submitted", Set(varDraft, Patch(Scores, If(IsBlank(varDraft), Defaults(Scores), varDraft), {
+                  Title: varMe & " | " & varSI & " | Draft",
+                  EvaluatorEmail: varMe, SI: varSI, RowType: "Draft",
+                  EditState: If(varState = "Editing", "Editing", "InProgress"),
+                  Answers: JSON(
+                      ForAll(
+                          Filter(colAnswers, !IsBlank(Score) || !IsBlank(Comment)),
+                          {Key: ThisRecord.Key, Score: ThisRecord.Score, Comment: ThisRecord.Comment}
+                      ),
+                      JSONFormat.Compact
+                  )
+              }));
+              Set(varDirty, false));
+              Set(varMode, If(varMode = "admin", "evaluator", "admin"));
+              Set(varBucket, Coalesce(First(Split(If(varMode = "admin", Coalesce(varViewRec.Buckets, ""), varMyBuckets), ";")).Value, "tech"));
+              Set(varLayer, 0);
+              If(varMode = "admin", Refresh(Scores));
+              Set(varSubject, If(varMode = "admin", Lower(Trim(varViewRec.Title)), varMe));
+              Set(varSubjectBuckets, If(varMode = "admin", Coalesce(varViewRec.Buckets, ""), varMyBuckets));
+              If(varMode = "admin" && !((";" & varBucket & ";") in (";" & varSubjectBuckets & ";")),
+                  Set(varBucket, Coalesce(First(Split(varSubjectBuckets, ";")).Value, "tech"));
+                  Set(varLayer, 0)
+              );
+              Set(varSIRec, LookUp(colSI, Title = varSI));
+              Set(varSub, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Submitted"));
+              Set(varDraft, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Draft"));
+              Set(varState,
+                  If(varMode = "admin",
+                      If(IsBlank(varSub), "None", If(varDraft.EditState = "Editing", "Editing", "Submitted")),
+                      Coalesce(varDraft.EditState, If(IsBlank(varSub), "InProgress", "Submitted"))
+                  )
+              );
+              With(
+                  {saved: ForAll(
+                      Table(ParseJSON(Coalesce(If(varMode = "admin", varSub.Answers, Coalesce(varDraft.Answers, varSub.Answers)), "[]"))),
+                      {Key: Text(ThisRecord.Value.Key), Score: Value(ThisRecord.Value.Score), Comment: Text(ThisRecord.Value.Comment)}
+                  )},
+                  ClearCollect(colAnswers,
+                      ForAll(Filter(fxQuestions, !Auto) As q,
+                          {Key: q.Key, Bucket: q.Bucket,
+                           Score: LookUp(saved, Key = q.Key).Score,
+                           Comment: Coalesce(LookUp(saved, Key = q.Key).Comment, "")}
+                      )
+                  )
+              );
+              Set(varDirty, false)
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(0, 0, 0, 1)
+            Color: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(255, 255, 255, 1)
+            HoverFill: =RGBA(64, 64, 64, 1)
+            HoverColor: =RGBA(255, 255, 255, 1)
+            PressedFill: =RGBA(64, 64, 64, 1)
+            PressedColor: =RGBA(255, 255, 255, 1)
+            Visible: =varIsAdmin && varMyBuckets <> ""
+      - recBar:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =56
+            Width: =1366
+            Height: =72
+            Fill: =RGBA(255, 255, 255, 1)
+      - lblSIHeading:
+          Control: Label
+          Properties:
+            X: =24
+            Y: =60
+            Width: =240
+            Height: =22
+            Text: ="Select SI"
+            Font: =Font.Arial
+            Size: =9
+            Color: =RGBA(64, 64, 64, 1)
+            FontWeight: =FontWeight.Bold
+      - ddSI:
+          Control: Classic/DropDown
+          Properties:
+            X: =24
+            Y: =84
+            Width: =240
+            Height: =36
+            Items: =ForAll(colSI, Title)
+            Default: =varSI
+            OnChange: |-
+              =If(varMode = "evaluator" && varDirty && varState <> "Submitted",
+                  Set(varDraft, Patch(Scores, If(IsBlank(varDraft), Defaults(Scores), varDraft), {
+                  Title: varMe & " | " & varSI & " | Draft",
+                  EvaluatorEmail: varMe, SI: varSI, RowType: "Draft",
+                  EditState: If(varState = "Editing", "Editing", "InProgress"),
+                  Answers: JSON(
+                      ForAll(
+                          Filter(colAnswers, !IsBlank(Score) || !IsBlank(Comment)),
+                          {Key: ThisRecord.Key, Score: ThisRecord.Score, Comment: ThisRecord.Comment}
+                      ),
+                      JSONFormat.Compact
+                  )
+              }));
+              Set(varDirty, false);
+                  Notify("Draft for " & varSI & " saved", NotificationType.Information)
+              );
+              Set(varSI, Self.Selected.Value);
+              If(varMode = "admin", Refresh(Scores));
+              Set(varSubject, If(varMode = "admin", Lower(Trim(varViewRec.Title)), varMe));
+              Set(varSubjectBuckets, If(varMode = "admin", Coalesce(varViewRec.Buckets, ""), varMyBuckets));
+              If(varMode = "admin" && !((";" & varBucket & ";") in (";" & varSubjectBuckets & ";")),
+                  Set(varBucket, Coalesce(First(Split(varSubjectBuckets, ";")).Value, "tech"));
+                  Set(varLayer, 0)
+              );
+              Set(varSIRec, LookUp(colSI, Title = varSI));
+              Set(varSub, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Submitted"));
+              Set(varDraft, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Draft"));
+              Set(varState,
+                  If(varMode = "admin",
+                      If(IsBlank(varSub), "None", If(varDraft.EditState = "Editing", "Editing", "Submitted")),
+                      Coalesce(varDraft.EditState, If(IsBlank(varSub), "InProgress", "Submitted"))
+                  )
+              );
+              With(
+                  {saved: ForAll(
+                      Table(ParseJSON(Coalesce(If(varMode = "admin", varSub.Answers, Coalesce(varDraft.Answers, varSub.Answers)), "[]"))),
+                      {Key: Text(ThisRecord.Value.Key), Score: Value(ThisRecord.Value.Score), Comment: Text(ThisRecord.Value.Comment)}
+                  )},
+                  ClearCollect(colAnswers,
+                      ForAll(Filter(fxQuestions, !Auto) As q,
+                          {Key: q.Key, Bucket: q.Bucket,
+                           Score: LookUp(saved, Key = q.Key).Score,
+                           Comment: Coalesce(LookUp(saved, Key = q.Key).Comment, "")}
+                      )
+                  )
+              );
+              Set(varDirty, false)
+            Font: =Font.Arial
+            Size: =11
+            Color: =RGBA(0, 0, 0, 1)
+            Fill: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(191, 191, 191, 1)
+            ChevronBackground: =RGBA(0, 0, 0, 1)
+            ChevronFill: =RGBA(255, 255, 255, 1)
+      - lblEvaluatorHeading:
+          Control: Label
+          Properties:
+            X: =284
+            Y: =60
+            Width: =300
+            Height: =22
+            Text: ="Select evaluator"
+            Font: =Font.Arial
+            Size: =9
+            Color: =RGBA(64, 64, 64, 1)
+            FontWeight: =FontWeight.Bold
+            Visible: =varMode = "admin"
+      - ddEvaluator:
+          Control: Classic/DropDown
+          Properties:
+            X: =284
+            Y: =84
+            Width: =300
+            Height: =36
+            Items: =ForAll(Filter(colAssign, Role = "Evaluator"), EvaluatorName & " (" & Team & ")")
+            Default: =varViewRec.EvaluatorName & " (" & varViewRec.Team & ")"
+            OnChange: |-
+              =Set(varViewRec, LookUp(colAssign, Role = "Evaluator" && (EvaluatorName & " (" & Team & ")") = Self.Selected.Value));
+              If(varMode = "admin", Refresh(Scores));
+              Set(varSubject, If(varMode = "admin", Lower(Trim(varViewRec.Title)), varMe));
+              Set(varSubjectBuckets, If(varMode = "admin", Coalesce(varViewRec.Buckets, ""), varMyBuckets));
+              If(varMode = "admin" && !((";" & varBucket & ";") in (";" & varSubjectBuckets & ";")),
+                  Set(varBucket, Coalesce(First(Split(varSubjectBuckets, ";")).Value, "tech"));
+                  Set(varLayer, 0)
+              );
+              Set(varSIRec, LookUp(colSI, Title = varSI));
+              Set(varSub, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Submitted"));
+              Set(varDraft, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Draft"));
+              Set(varState,
+                  If(varMode = "admin",
+                      If(IsBlank(varSub), "None", If(varDraft.EditState = "Editing", "Editing", "Submitted")),
+                      Coalesce(varDraft.EditState, If(IsBlank(varSub), "InProgress", "Submitted"))
+                  )
+              );
+              With(
+                  {saved: ForAll(
+                      Table(ParseJSON(Coalesce(If(varMode = "admin", varSub.Answers, Coalesce(varDraft.Answers, varSub.Answers)), "[]"))),
+                      {Key: Text(ThisRecord.Value.Key), Score: Value(ThisRecord.Value.Score), Comment: Text(ThisRecord.Value.Comment)}
+                  )},
+                  ClearCollect(colAnswers,
+                      ForAll(Filter(fxQuestions, !Auto) As q,
+                          {Key: q.Key, Bucket: q.Bucket,
+                           Score: LookUp(saved, Key = q.Key).Score,
+                           Comment: Coalesce(LookUp(saved, Key = q.Key).Comment, "")}
+                      )
+                  )
+              );
+              Set(varDirty, false)
+            Font: =Font.Arial
+            Size: =11
+            Color: =RGBA(0, 0, 0, 1)
+            Fill: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(191, 191, 191, 1)
+            ChevronBackground: =RGBA(0, 0, 0, 1)
+            ChevronFill: =RGBA(255, 255, 255, 1)
+            Visible: =varMode = "admin"
+      - btnRefresh:
+          Control: Classic/Button
+          Properties:
+            X: =604
+            Y: =84
+            Width: =110
+            Height: =36
+            Text: ="Refresh"
+            OnSelect: |-
+              =If(varMode = "admin", Refresh(Scores));
+              Set(varSubject, If(varMode = "admin", Lower(Trim(varViewRec.Title)), varMe));
+              Set(varSubjectBuckets, If(varMode = "admin", Coalesce(varViewRec.Buckets, ""), varMyBuckets));
+              If(varMode = "admin" && !((";" & varBucket & ";") in (";" & varSubjectBuckets & ";")),
+                  Set(varBucket, Coalesce(First(Split(varSubjectBuckets, ";")).Value, "tech"));
+                  Set(varLayer, 0)
+              );
+              Set(varSIRec, LookUp(colSI, Title = varSI));
+              Set(varSub, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Submitted"));
+              Set(varDraft, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Draft"));
+              Set(varState,
+                  If(varMode = "admin",
+                      If(IsBlank(varSub), "None", If(varDraft.EditState = "Editing", "Editing", "Submitted")),
+                      Coalesce(varDraft.EditState, If(IsBlank(varSub), "InProgress", "Submitted"))
+                  )
+              );
+              With(
+                  {saved: ForAll(
+                      Table(ParseJSON(Coalesce(If(varMode = "admin", varSub.Answers, Coalesce(varDraft.Answers, varSub.Answers)), "[]"))),
+                      {Key: Text(ThisRecord.Value.Key), Score: Value(ThisRecord.Value.Score), Comment: Text(ThisRecord.Value.Comment)}
+                  )},
+                  ClearCollect(colAnswers,
+                      ForAll(Filter(fxQuestions, !Auto) As q,
+                          {Key: q.Key, Bucket: q.Bucket,
+                           Score: LookUp(saved, Key = q.Key).Score,
+                           Comment: Coalesce(LookUp(saved, Key = q.Key).Comment, "")}
+                      )
+                  )
+              );
+              Set(varDirty, false)
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: =RGBA(0, 0, 0, 1)
+            BorderColor: =RGBA(0, 0, 0, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =RGBA(0, 0, 0, 1)
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =RGBA(0, 0, 0, 1)
+            Visible: =varMode = "admin"
+      - btnOpenWorkbook:
+          Control: Classic/Button
+          Properties:
+            X: =724
+            Y: =84
+            Width: =230
+            Height: =36
+            Text: ="Open compile workbook"
+            OnSelect: =Launch(fxCompileWorkbookUrl)
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: =RGBA(0, 0, 0, 1)
+            BorderColor: =RGBA(0, 0, 0, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =RGBA(0, 0, 0, 1)
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =RGBA(0, 0, 0, 1)
+            Visible: =varMode = "admin" && fxCompileWorkbookUrl <> ""
+      - lblProgress:
+          Control: Label
+          Properties:
+            X: =700
+            Y: =84
+            Width: =642
+            Height: =36
+            Text: |-
+              ="Progress for " & varSI & ": " & CountRows(Filter(colAnswers, !IsBlank(Score) && ((";" & Bucket & ";") in (";" & varMyBuckets & ";")))) & " / " & CountRows(Filter(fxQuestions, !Auto && ((";" & Bucket & ";") in (";" & varMyBuckets & ";")))) & " questions scored"
+            Font: =Font.Arial
+            Size: =10
+            Color: =RGBA(64, 64, 64, 1)
+            Align: =Align.Right
+            Visible: =varMode = "evaluator" && !IsBlank(varMeRec)
+      - recTabs:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =128
+            Width: =1366
+            Height: =48
+            Fill: =RGBA(255, 255, 255, 1)
+      - recTabsLine:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =175
+            Width: =1366
+            Height: =1
+            Fill: =RGBA(191, 191, 191, 1)
+      - btnTabTech:
+          Control: Classic/Button
+          Properties:
+            X: =24
+            Y: =128
+            Width: =204
+            Height: =46
+            Text: ="1   Technical" & If(((";" & "tech" & ";") in (";" & varSubjectBuckets & ";")), "", "  🔒")
+            OnSelect: |-
+              =If(varMode = "evaluator" || ((";" & "tech" & ";") in (";" & varSubjectBuckets & ";")), Set(varBucket, "tech"); Set(varLayer, 0))
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =0
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: |-
+              =If(!((";" & "tech" & ";") in (";" & varSubjectBuckets & ";")), RGBA(191, 191, 191, 1), If(varBucket = "tech", RGBA(0, 0, 0, 1), RGBA(64, 64, 64, 1)))
+            BorderColor: =RGBA(255, 255, 255, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =Self.Color
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =Self.Color
+      - recTabTech:
+          Control: Rectangle
+          Properties:
+            X: =24
+            Y: =171
+            Width: =204
+            Height: =4
+            Fill: =RGBA(0, 0, 0, 1)
+            Visible: =varBucket = "tech"
+      - btnTabFunc:
+          Control: Classic/Button
+          Properties:
+            X: =234
+            Y: =128
+            Width: =204
+            Height: =46
+            Text: ="2   Functional" & If(((";" & "func" & ";") in (";" & varSubjectBuckets & ";")), "", "  🔒")
+            OnSelect: |-
+              =If(varMode = "evaluator" || ((";" & "func" & ";") in (";" & varSubjectBuckets & ";")), Set(varBucket, "func"); Set(varLayer, 0))
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =0
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: |-
+              =If(!((";" & "func" & ";") in (";" & varSubjectBuckets & ";")), RGBA(191, 191, 191, 1), If(varBucket = "func", RGBA(0, 0, 0, 1), RGBA(64, 64, 64, 1)))
+            BorderColor: =RGBA(255, 255, 255, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =Self.Color
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =Self.Color
+      - recTabFunc:
+          Control: Rectangle
+          Properties:
+            X: =234
+            Y: =171
+            Width: =204
+            Height: =4
+            Fill: =RGBA(0, 0, 0, 1)
+            Visible: =varBucket = "func"
+      - btnTabAi:
+          Control: Classic/Button
+          Properties:
+            X: =444
+            Y: =128
+            Width: =204
+            Height: =46
+            Text: ="3   AI Readiness" & If(((";" & "ai" & ";") in (";" & varSubjectBuckets & ";")), "", "  🔒")
+            OnSelect: |-
+              =If(varMode = "evaluator" || ((";" & "ai" & ";") in (";" & varSubjectBuckets & ";")), Set(varBucket, "ai"); Set(varLayer, 0))
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =0
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: |-
+              =If(!((";" & "ai" & ";") in (";" & varSubjectBuckets & ";")), RGBA(191, 191, 191, 1), If(varBucket = "ai", RGBA(0, 0, 0, 1), RGBA(64, 64, 64, 1)))
+            BorderColor: =RGBA(255, 255, 255, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =Self.Color
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =Self.Color
+      - recTabAi:
+          Control: Rectangle
+          Properties:
+            X: =444
+            Y: =171
+            Width: =204
+            Height: =4
+            Fill: =RGBA(0, 0, 0, 1)
+            Visible: =varBucket = "ai"
+      - btnTabDel:
+          Control: Classic/Button
+          Properties:
+            X: =654
+            Y: =128
+            Width: =204
+            Height: =46
+            Text: ="4   Delivery" & If(((";" & "del" & ";") in (";" & varSubjectBuckets & ";")), "", "  🔒")
+            OnSelect: |-
+              =If(varMode = "evaluator" || ((";" & "del" & ";") in (";" & varSubjectBuckets & ";")), Set(varBucket, "del"); Set(varLayer, 0))
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =0
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: |-
+              =If(!((";" & "del" & ";") in (";" & varSubjectBuckets & ";")), RGBA(191, 191, 191, 1), If(varBucket = "del", RGBA(0, 0, 0, 1), RGBA(64, 64, 64, 1)))
+            BorderColor: =RGBA(255, 255, 255, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =Self.Color
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =Self.Color
+      - recTabDel:
+          Control: Rectangle
+          Properties:
+            X: =654
+            Y: =171
+            Width: =204
+            Height: =4
+            Fill: =RGBA(0, 0, 0, 1)
+            Visible: =varBucket = "del"
+      - btnTabRef:
+          Control: Classic/Button
+          Properties:
+            X: =864
+            Y: =128
+            Width: =204
+            Height: =46
+            Text: ="5   Customer References" & If(((";" & "ref" & ";") in (";" & varSubjectBuckets & ";")), "", "  🔒")
+            OnSelect: |-
+              =If(varMode = "evaluator" || ((";" & "ref" & ";") in (";" & varSubjectBuckets & ";")), Set(varBucket, "ref"); Set(varLayer, 0))
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =0
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: |-
+              =If(!((";" & "ref" & ";") in (";" & varSubjectBuckets & ";")), RGBA(191, 191, 191, 1), If(varBucket = "ref", RGBA(0, 0, 0, 1), RGBA(64, 64, 64, 1)))
+            BorderColor: =RGBA(255, 255, 255, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =Self.Color
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =Self.Color
+      - recTabRef:
+          Control: Rectangle
+          Properties:
+            X: =864
+            Y: =171
+            Width: =204
+            Height: =4
+            Fill: =RGBA(0, 0, 0, 1)
+            Visible: =varBucket = "ref"
+      - lblStatus:
+          Control: Label
+          Properties:
+            X: =24
+            Y: =184
+            Width: =1318
+            Height: =40
+            Text: |-
+              =If(varMode = "admin",
+                  If(varState = "None",
+                      varViewRec.EvaluatorName & " has not submitted scores for " & varSI & " yet.",
+                      "✓ " & varViewRec.EvaluatorName & " has submitted scores for " & varSI &
+                          " (last submitted " & Text(varSub.SubmittedAt, "dd mmm, hh:mm") & "). View only." &
+                          If(varState = "Editing", " Evaluator is currently editing – showing last submitted scores.", "")
+                  ),
+                  Switch(varState,
+                      "Submitted", "✓ Scores for " & varSI & " submitted on " & Text(varSub.SubmittedAt, "dd mmm, hh:mm") &
+                          ". Select Edit scores to change and resubmit.",
+                      "Editing", "✎ Editing scores for " & varSI & ". Your last submission stays with the Admin until you resubmit." &
+                          If(varDirty, "   ● Unsaved changes", ""),
+                      If(varDirty, "● Unsaved changes – select Save draft before you close the app.",
+                          If(IsBlank(varDraft), "Not started yet.", "Draft last saved " & Text(varDraft.Modified, "dd mmm, hh:mm") & "."))
+                  )
+              )
+            Font: =Font.Arial
+            Size: =10
+            Color: =RGBA(0, 0, 0, 1)
+            Fill: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(191, 191, 191, 1)
+            BorderThickness: =1
+            PaddingLeft: =14
+      - galLayers:
+          Control: Gallery
+          Variant: Vertical
+          Properties:
+            X: =24
+            Y: =232
+            Width: =220
+            Height: =396
+            Items: =fxLayers
+            TemplateSize: =44
+            TemplatePadding: =0
+            Fill: =RGBA(250, 250, 250, 1)
+            BorderColor: =RGBA(191, 191, 191, 1)
+            BorderThickness: =1
+            TemplateFill: =If(ThisItem.Idx = varLayer, RGBA(255, 255, 255, 1), RGBA(250, 250, 250, 1))
+            ShowScrollbar: =false
+            OnSelect: =Set(varLayer, ThisItem.Idx)
+            Visible: =LookUp(fxBuckets, Id = varBucket).HasLayers && !(varMode = "admin" && varState = "None")
+          Children:
+            - recLayerSelected:
+                Control: Rectangle
+                Properties:
+                  X: =0
+                  Y: =0
+                  Width: =4
+                  Height: =44
+                  Fill: =RGBA(0, 0, 0, 1)
+                  Visible: =ThisItem.Idx = varLayer
+                  OnSelect: =Select(Parent)
+            - lblLayerName:
+                Control: Label
+                Properties:
+                  X: =14
+                  Y: =0
+                  Width: =140
+                  Height: =44
+                  Text: =ThisItem.Name
+                  Font: =Font.Arial
+                  Size: =10
+                  Color: =If(ThisItem.Idx = varLayer, RGBA(0, 0, 0, 1), RGBA(64, 64, 64, 1))
+                  OnSelect: =Select(Parent)
+                  FontWeight: =If(ThisItem.Idx = varLayer, FontWeight.Bold, FontWeight.Normal)
+            - lblLayerDone:
+                Control: Label
+                Properties:
+                  X: =150
+                  Y: =0
+                  Width: =56
+                  Height: =44
+                  Text: |-
+                    =With(
+                        {n: CountRows(Filter(colAnswers, Bucket = varBucket && StartsWith(Key, varBucket & "|L" & ThisItem.Idx & "|") && !IsBlank(Score))),
+                         t: CountRows(Filter(fxQuestions, Bucket = varBucket && LayerIndex = ThisItem.Idx))},
+                        If(n = t, "✓", n & "/" & t)
+                    )
+                  Font: =Font.Arial
+                  Size: =9
+                  Color: =If(Self.Text = "✓", RGBA(0, 0, 0, 1), RGBA(110, 110, 110, 1))
+                  Align: =Align.Right
+                  OnSelect: =Select(Parent)
+                  FontWeight: =If(Self.Text = "✓", FontWeight.Bold, FontWeight.Normal)
+            - recLayerDivider:
+                Control: Rectangle
+                Properties:
+                  X: =0
+                  Y: =43
+                  Width: =Parent.TemplateWidth
+                  Height: =1
+                  Fill: =RGBA(230, 230, 230, 1)
+      - btnPrevLayer:
+          Control: Classic/Button
+          Properties:
+            X: =24
+            Y: =636
+            Width: =106
+            Height: =36
+            Text: ="← Previous"
+            OnSelect: =Set(varLayer, Max(0, varLayer - 1))
+            Font: =Font.Arial
+            Size: =10
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: =RGBA(0, 0, 0, 1)
+            BorderColor: =RGBA(0, 0, 0, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =RGBA(0, 0, 0, 1)
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =RGBA(0, 0, 0, 1)
+            Visible: =galLayers.Visible
+            DisplayMode: =If(varLayer <= 0, DisplayMode.Disabled, DisplayMode.Edit)
+      - btnNextLayer:
+          Control: Classic/Button
+          Properties:
+            X: =138
+            Y: =636
+            Width: =106
+            Height: =36
+            Text: ="Next →"
+            OnSelect: =Set(varLayer, Min(8, varLayer + 1))
+            Font: =Font.Arial
+            Size: =10
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: =RGBA(0, 0, 0, 1)
+            BorderColor: =RGBA(0, 0, 0, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =RGBA(0, 0, 0, 1)
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =RGBA(0, 0, 0, 1)
+            Visible: =galLayers.Visible
+            DisplayMode: =If(varLayer >= 8, DisplayMode.Disabled, DisplayMode.Edit)
+      - galQuestions:
+          Control: Gallery
+          Variant: Vertical
+          Properties:
+            X: =If(LookUp(fxBuckets, Id = varBucket).HasLayers, 260, 24)
+            Y: =232
+            Width: =1342 - Self.X
+            Height: =466
+            Items: =Filter(fxQuestions, Bucket = varBucket && (LayerIndex = -1 || LayerIndex = varLayer))
+            TemplateSize: =150
+            TemplatePadding: =0
+            TemplateFill: =RGBA(255, 255, 255, 1)
+            Fill: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(191, 191, 191, 1)
+            BorderThickness: =1
+            Visible: =!(varMode = "admin" && varState = "None")
+          Children:
+            - lblScore:
+                Control: Label
+                Properties:
+                  X: =0
+                  Y: =0
+                  Width: =10
+                  Height: =10
+                  Text: |-
+                    =With(
+                        {v: If(ThisItem.Auto, Switch(ThisItem.AutoField, "TechRequirementsMet", varSIRec.TechRequirementsMet, "FunctionalOutOfBox", varSIRec.FunctionalOutOfBox, "TimelineMeetsDates", varSIRec.TimelineMeetsDates), LookUp(colAnswers, Key = ThisItem.Key).Score)},
+                        If(IsBlank(v), "", Text(v))
+                    )
+                  Font: =Font.Arial
+                  Size: =10
+                  Color: =RGBA(0, 0, 0, 1)
+                  Visible: =false
+            - lblCaption:
+                Control: Label
+                Properties:
+                  X: =16
+                  Y: =6
+                  Width: =600
+                  Height: =20
+                  Text: |-
+                    =If(ThisItem.LayerIndex >= 0, "A. Product fit – " & ThisItem.Layer, If(LookUp(fxBuckets, Id = ThisItem.Bucket).HasLayers, "B. ", "") & "SI understanding")
+                  Font: =Font.Arial
+                  Size: =9
+                  Color: =RGBA(110, 110, 110, 1)
+                  FontWeight: =FontWeight.Bold
+            - lblTag:
+                Control: Label
+                Properties:
+                  X: =Parent.TemplateWidth - 236
+                  Y: =6
+                  Width: =220
+                  Height: =20
+                  Text: =If(ThisItem.Auto, "AUTO-POPULATED · LOCKED", "EVALUATOR INPUT")
+                  Font: =Font.Arial
+                  Size: =8
+                  Color: =If(ThisItem.Auto, RGBA(255, 255, 255, 1), RGBA(110, 110, 110, 1))
+                  Align: =Align.Center
+                  FontWeight: =FontWeight.Bold
+                  Fill: =If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(255, 255, 255, 1))
+                  BorderColor: =If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(110, 110, 110, 1))
+                  BorderThickness: =1
+            - lblQuestion:
+                Control: Label
+                Properties:
+                  X: =16
+                  Y: =26
+                  Width: =Parent.TemplateWidth - 32
+                  Height: =24
+                  Text: =ThisItem.QText
+                  Font: =Font.Arial
+                  Size: =12
+                  Color: =RGBA(0, 0, 0, 1)
+            - lblHint:
+                Control: Label
+                Properties:
+                  X: =16
+                  Y: =50
+                  Width: =Parent.TemplateWidth - 32
+                  Height: =20
+                  Text: |-
+                    =If(ThisItem.Auto, "Calculated from the SI response; same for all evaluators.", "Score based on the SI proposal and RFP response.")
+                  Font: =Font.Arial
+                  Size: =9
+                  Color: =RGBA(110, 110, 110, 1)
+            - btnScore0:
+                Control: Classic/Button
+                Properties:
+                  X: =16
+                  Y: =76
+                  Width: =44
+                  Height: =36
+                  Text: ="0"
+                  OnSelect: |-
+                    =If(lblCanEdit.Text = "1" && !ThisItem.Auto, Patch(colAnswers, LookUp(colAnswers, Key = ThisItem.Key), {Score: 0}); Set(varDirty, true))
+                  Font: =Font.Arial
+                  Size: =12
+                  FontWeight: =FontWeight.Bold
+                  BorderThickness: =1
+                  RadiusTopLeft: =0
+                  RadiusTopRight: =0
+                  RadiusBottomLeft: =0
+                  RadiusBottomRight: =0
+                  Fill: |-
+                    =If(lblScore.Text = "0", If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(0, 0, 0, 1)), If(ThisItem.Auto, RGBA(242, 242, 242, 1), RGBA(255, 255, 255, 1)))
+                  Color: =If(lblScore.Text = "0", RGBA(255, 255, 255, 1), If(ThisItem.Auto, RGBA(191, 191, 191, 1), RGBA(0, 0, 0, 1)))
+                  BorderColor: =RGBA(191, 191, 191, 1)
+                  HoverFill: =Self.Fill
+                  HoverColor: =Self.Color
+                  PressedFill: =Self.Fill
+                  PressedColor: =Self.Color
+            - btnScore1:
+                Control: Classic/Button
+                Properties:
+                  X: =66
+                  Y: =76
+                  Width: =44
+                  Height: =36
+                  Text: ="1"
+                  OnSelect: |-
+                    =If(lblCanEdit.Text = "1" && !ThisItem.Auto, Patch(colAnswers, LookUp(colAnswers, Key = ThisItem.Key), {Score: 1}); Set(varDirty, true))
+                  Font: =Font.Arial
+                  Size: =12
+                  FontWeight: =FontWeight.Bold
+                  BorderThickness: =1
+                  RadiusTopLeft: =0
+                  RadiusTopRight: =0
+                  RadiusBottomLeft: =0
+                  RadiusBottomRight: =0
+                  Fill: |-
+                    =If(lblScore.Text = "1", If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(0, 0, 0, 1)), If(ThisItem.Auto, RGBA(242, 242, 242, 1), RGBA(255, 255, 255, 1)))
+                  Color: =If(lblScore.Text = "1", RGBA(255, 255, 255, 1), If(ThisItem.Auto, RGBA(191, 191, 191, 1), RGBA(0, 0, 0, 1)))
+                  BorderColor: =RGBA(191, 191, 191, 1)
+                  HoverFill: =Self.Fill
+                  HoverColor: =Self.Color
+                  PressedFill: =Self.Fill
+                  PressedColor: =Self.Color
+            - btnScore2:
+                Control: Classic/Button
+                Properties:
+                  X: =116
+                  Y: =76
+                  Width: =44
+                  Height: =36
+                  Text: ="2"
+                  OnSelect: |-
+                    =If(lblCanEdit.Text = "1" && !ThisItem.Auto, Patch(colAnswers, LookUp(colAnswers, Key = ThisItem.Key), {Score: 2}); Set(varDirty, true))
+                  Font: =Font.Arial
+                  Size: =12
+                  FontWeight: =FontWeight.Bold
+                  BorderThickness: =1
+                  RadiusTopLeft: =0
+                  RadiusTopRight: =0
+                  RadiusBottomLeft: =0
+                  RadiusBottomRight: =0
+                  Fill: |-
+                    =If(lblScore.Text = "2", If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(0, 0, 0, 1)), If(ThisItem.Auto, RGBA(242, 242, 242, 1), RGBA(255, 255, 255, 1)))
+                  Color: =If(lblScore.Text = "2", RGBA(255, 255, 255, 1), If(ThisItem.Auto, RGBA(191, 191, 191, 1), RGBA(0, 0, 0, 1)))
+                  BorderColor: =RGBA(191, 191, 191, 1)
+                  HoverFill: =Self.Fill
+                  HoverColor: =Self.Color
+                  PressedFill: =Self.Fill
+                  PressedColor: =Self.Color
+            - btnScore3:
+                Control: Classic/Button
+                Properties:
+                  X: =166
+                  Y: =76
+                  Width: =44
+                  Height: =36
+                  Text: ="3"
+                  OnSelect: |-
+                    =If(lblCanEdit.Text = "1" && !ThisItem.Auto, Patch(colAnswers, LookUp(colAnswers, Key = ThisItem.Key), {Score: 3}); Set(varDirty, true))
+                  Font: =Font.Arial
+                  Size: =12
+                  FontWeight: =FontWeight.Bold
+                  BorderThickness: =1
+                  RadiusTopLeft: =0
+                  RadiusTopRight: =0
+                  RadiusBottomLeft: =0
+                  RadiusBottomRight: =0
+                  Fill: |-
+                    =If(lblScore.Text = "3", If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(0, 0, 0, 1)), If(ThisItem.Auto, RGBA(242, 242, 242, 1), RGBA(255, 255, 255, 1)))
+                  Color: =If(lblScore.Text = "3", RGBA(255, 255, 255, 1), If(ThisItem.Auto, RGBA(191, 191, 191, 1), RGBA(0, 0, 0, 1)))
+                  BorderColor: =RGBA(191, 191, 191, 1)
+                  HoverFill: =Self.Fill
+                  HoverColor: =Self.Color
+                  PressedFill: =Self.Fill
+                  PressedColor: =Self.Color
+            - btnScore4:
+                Control: Classic/Button
+                Properties:
+                  X: =216
+                  Y: =76
+                  Width: =44
+                  Height: =36
+                  Text: ="4"
+                  OnSelect: |-
+                    =If(lblCanEdit.Text = "1" && !ThisItem.Auto, Patch(colAnswers, LookUp(colAnswers, Key = ThisItem.Key), {Score: 4}); Set(varDirty, true))
+                  Font: =Font.Arial
+                  Size: =12
+                  FontWeight: =FontWeight.Bold
+                  BorderThickness: =1
+                  RadiusTopLeft: =0
+                  RadiusTopRight: =0
+                  RadiusBottomLeft: =0
+                  RadiusBottomRight: =0
+                  Fill: |-
+                    =If(lblScore.Text = "4", If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(0, 0, 0, 1)), If(ThisItem.Auto, RGBA(242, 242, 242, 1), RGBA(255, 255, 255, 1)))
+                  Color: =If(lblScore.Text = "4", RGBA(255, 255, 255, 1), If(ThisItem.Auto, RGBA(191, 191, 191, 1), RGBA(0, 0, 0, 1)))
+                  BorderColor: =RGBA(191, 191, 191, 1)
+                  HoverFill: =Self.Fill
+                  HoverColor: =Self.Color
+                  PressedFill: =Self.Fill
+                  PressedColor: =Self.Color
+            - btnScore5:
+                Control: Classic/Button
+                Properties:
+                  X: =266
+                  Y: =76
+                  Width: =44
+                  Height: =36
+                  Text: ="5"
+                  OnSelect: |-
+                    =If(lblCanEdit.Text = "1" && !ThisItem.Auto, Patch(colAnswers, LookUp(colAnswers, Key = ThisItem.Key), {Score: 5}); Set(varDirty, true))
+                  Font: =Font.Arial
+                  Size: =12
+                  FontWeight: =FontWeight.Bold
+                  BorderThickness: =1
+                  RadiusTopLeft: =0
+                  RadiusTopRight: =0
+                  RadiusBottomLeft: =0
+                  RadiusBottomRight: =0
+                  Fill: |-
+                    =If(lblScore.Text = "5", If(ThisItem.Auto, RGBA(64, 64, 64, 1), RGBA(0, 0, 0, 1)), If(ThisItem.Auto, RGBA(242, 242, 242, 1), RGBA(255, 255, 255, 1)))
+                  Color: =If(lblScore.Text = "5", RGBA(255, 255, 255, 1), If(ThisItem.Auto, RGBA(191, 191, 191, 1), RGBA(0, 0, 0, 1)))
+                  BorderColor: =RGBA(191, 191, 191, 1)
+                  HoverFill: =Self.Fill
+                  HoverColor: =Self.Color
+                  PressedFill: =Self.Fill
+                  PressedColor: =Self.Color
+            - lblLegend:
+                Control: Label
+                Properties:
+                  X: =16
+                  Y: =116
+                  Width: =330
+                  Height: =20
+                  Text: =fxLegend
+                  Font: =Font.Arial
+                  Size: =8
+                  Color: =RGBA(110, 110, 110, 1)
+            - txtComment:
+                Control: Classic/TextInput
+                Properties:
+                  X: =340
+                  Y: =76
+                  Width: =Parent.TemplateWidth - 356
+                  Height: =60
+                  Mode: =TextMode.MultiLine
+                  Font: =Font.Arial
+                  Size: =10
+                  BorderColor: =RGBA(191, 191, 191, 1)
+                  HintText: ="Comment / rationale (optional)"
+                  Default: =LookUp(colAnswers, Key = ThisItem.Key).Comment
+                  DisplayMode: =If(lblCanEdit.Text = "1", DisplayMode.Edit, DisplayMode.View)
+                  Visible: =!ThisItem.Auto && (varMode = "evaluator" || !IsBlank(LookUp(colAnswers, Key = ThisItem.Key).Comment))
+                  OnChange: |-
+                    =If(lblCanEdit.Text = "1", Patch(colAnswers, LookUp(colAnswers, Key = ThisItem.Key), {Comment: Self.Text}); Set(varDirty, true))
+            - recQuestionDivider:
+                Control: Rectangle
+                Properties:
+                  X: =0
+                  Y: =149
+                  Width: =Parent.TemplateWidth
+                  Height: =1
+                  Fill: =RGBA(230, 230, 230, 1)
+      - recFrozen:
+          Control: Rectangle
+          Properties:
+            X: =24
+            Y: =232
+            Width: =1318
+            Height: =466
+            Fill: =RGBA(242, 242, 242, 0.75)
+            Visible: =varMode = "evaluator" && !IsBlank(varMeRec) && !((";" & varBucket & ";") in (";" & varMyBuckets & ";"))
+      - lblFrozen:
+          Control: Label
+          Properties:
+            X: =483
+            Y: =330
+            Width: =400
+            Height: =100
+            Text: ="🔒 Frozen" & Char(10) & "You are not assigned to score " & LookUp(fxBuckets, Id = varBucket).Name & "."
+            Font: =Font.Arial
+            Size: =11
+            Color: =RGBA(0, 0, 0, 1)
+            Fill: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(191, 191, 191, 1)
+            BorderThickness: =1
+            Align: =Align.Center
+            Visible: =recFrozen.Visible
+      - lblNotSetUp:
+          Control: Label
+          Properties:
+            X: =24
+            Y: =232
+            Width: =1318
+            Height: =466
+            Text: |-
+              ="Your account (" & varMe & ") is not in the Assignments list yet. Ask the scoring admin to add it, then reopen the app."
+            Font: =Font.Arial
+            Size: =11
+            Color: =RGBA(0, 0, 0, 1)
+            Fill: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(191, 191, 191, 1)
+            BorderThickness: =1
+            PaddingLeft: =18
+            VerticalAlign: =VerticalAlign.Top
+            PaddingTop: =18
+            Visible: =IsBlank(varMeRec)
+      - recFooter:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =712
+            Width: =1366
+            Height: =56
+            Fill: =RGBA(255, 255, 255, 1)
+            Visible: =varMode = "evaluator" && !IsBlank(varMeRec)
+      - recFooterLine:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =712
+            Width: =1366
+            Height: =1
+            Fill: =RGBA(191, 191, 191, 1)
+            Visible: =recFooter.Visible
+      - lblFooter:
+          Control: Label
+          Properties:
+            X: =24
+            Y: =712
+            Width: =700
+            Height: =56
+            Text: |-
+              ="Your buckets: " & Concat(Filter(fxBuckets, ((";" & Id & ";") in (";" & varMyBuckets & ";"))), Name, ", ")
+            Font: =Font.Arial
+            Size: =10
+            Color: =RGBA(64, 64, 64, 1)
+            Visible: =recFooter.Visible
+      - btnCancelEdit:
+          Control: Classic/Button
+          Properties:
+            X: =816
+            Y: =722
+            Width: =160
+            Height: =36
+            Text: ="Cancel edit"
+            OnSelect: |-
+              =Set(varDraft, Patch(Scores, varDraft, {EditState: "Submitted", Answers: varSub.Answers}));
+              Notify("Changes discarded", NotificationType.Information);
+              If(varMode = "admin", Refresh(Scores));
+              Set(varSubject, If(varMode = "admin", Lower(Trim(varViewRec.Title)), varMe));
+              Set(varSubjectBuckets, If(varMode = "admin", Coalesce(varViewRec.Buckets, ""), varMyBuckets));
+              If(varMode = "admin" && !((";" & varBucket & ";") in (";" & varSubjectBuckets & ";")),
+                  Set(varBucket, Coalesce(First(Split(varSubjectBuckets, ";")).Value, "tech"));
+                  Set(varLayer, 0)
+              );
+              Set(varSIRec, LookUp(colSI, Title = varSI));
+              Set(varSub, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Submitted"));
+              Set(varDraft, LookUp(Scores, EvaluatorEmail = varSubject && SI = varSI && RowType = "Draft"));
+              Set(varState,
+                  If(varMode = "admin",
+                      If(IsBlank(varSub), "None", If(varDraft.EditState = "Editing", "Editing", "Submitted")),
+                      Coalesce(varDraft.EditState, If(IsBlank(varSub), "InProgress", "Submitted"))
+                  )
+              );
+              With(
+                  {saved: ForAll(
+                      Table(ParseJSON(Coalesce(If(varMode = "admin", varSub.Answers, Coalesce(varDraft.Answers, varSub.Answers)), "[]"))),
+                      {Key: Text(ThisRecord.Value.Key), Score: Value(ThisRecord.Value.Score), Comment: Text(ThisRecord.Value.Comment)}
+                  )},
+                  ClearCollect(colAnswers,
+                      ForAll(Filter(fxQuestions, !Auto) As q,
+                          {Key: q.Key, Bucket: q.Bucket,
+                           Score: LookUp(saved, Key = q.Key).Score,
+                           Comment: Coalesce(LookUp(saved, Key = q.Key).Comment, "")}
+                      )
+                  )
+              );
+              Set(varDirty, false)
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: =RGBA(0, 0, 0, 1)
+            BorderColor: =RGBA(0, 0, 0, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =RGBA(0, 0, 0, 1)
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =RGBA(0, 0, 0, 1)
+            Visible: =recFooter.Visible && varState = "Editing"
+      - btnSaveDraft:
+          Control: Classic/Button
+          Properties:
+            X: =986
+            Y: =722
+            Width: =160
+            Height: =36
+            Text: ="Save draft"
+            OnSelect: |-
+              =Set(varDraft, Patch(Scores, If(IsBlank(varDraft), Defaults(Scores), varDraft), {
+                  Title: varMe & " | " & varSI & " | Draft",
+                  EvaluatorEmail: varMe, SI: varSI, RowType: "Draft",
+                  EditState: If(varState = "Editing", "Editing", "InProgress"),
+                  Answers: JSON(
+                      ForAll(
+                          Filter(colAnswers, !IsBlank(Score) || !IsBlank(Comment)),
+                          {Key: ThisRecord.Key, Score: ThisRecord.Score, Comment: ThisRecord.Comment}
+                      ),
+                      JSONFormat.Compact
+                  )
+              }));
+              Set(varDirty, false);
+              Notify("Draft saved", NotificationType.Success)
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(255, 255, 255, 1)
+            Color: =RGBA(0, 0, 0, 1)
+            BorderColor: =RGBA(0, 0, 0, 1)
+            HoverFill: =RGBA(242, 242, 242, 1)
+            HoverColor: =RGBA(0, 0, 0, 1)
+            PressedFill: =RGBA(242, 242, 242, 1)
+            PressedColor: =RGBA(0, 0, 0, 1)
+            Visible: =recFooter.Visible && varState <> "Submitted"
+      - btnSubmit:
+          Control: Classic/Button
+          Properties:
+            X: =1156
+            Y: =722
+            Width: =186
+            Height: =36
+            Text: =Switch(varState, "Submitted", "Edit scores", "Editing", "Resubmit scores", "Submit scores")
+            OnSelect: |-
+              =If(varState = "Submitted",
+                  Set(varDraft, Patch(Scores, If(IsBlank(varDraft), Defaults(Scores), varDraft), {
+                      Title: varMe & " | " & varSI & " | Draft",
+                      EvaluatorEmail: varMe, SI: varSI, RowType: "Draft", EditState: "Editing",
+                      Answers: Coalesce(varDraft.Answers, varSub.Answers)
+                  }));
+                  Set(varState, "Editing"),
+
+                  Set(varJson, JSON(
+                      ForAll(
+                          Filter(colAnswers, !IsBlank(Score) || !IsBlank(Comment)),
+                          {Key: ThisRecord.Key, Score: ThisRecord.Score, Comment: ThisRecord.Comment}
+                      ),
+                      JSONFormat.Compact
+                  ));
+                  Set(varWasSubmitted, !IsBlank(varSub));
+                  Set(varSub, Patch(Scores, If(IsBlank(varSub), Defaults(Scores), varSub), {
+                      Title: varMe & " | " & varSI & " | Submitted",
+                      EvaluatorEmail: varMe, SI: varSI, RowType: "Submitted", EditState: "Submitted",
+                      Answers: varJson, SubmittedAt: Now()
+                  }));
+                  Set(varDraft, Patch(Scores, If(IsBlank(varDraft), Defaults(Scores), varDraft), {
+                      Title: varMe & " | " & varSI & " | Draft",
+                      EvaluatorEmail: varMe, SI: varSI, RowType: "Draft", EditState: "Submitted",
+                      Answers: varJson
+                  }));
+                  Set(varState, "Submitted");
+                  Set(varDirty, false);
+                  Notify(If(varWasSubmitted, "Scores for " & varSI & " resubmitted", "Scores for " & varSI & " submitted"), NotificationType.Success)
+              )
+            Font: =Font.Arial
+            Size: =11
+            FontWeight: =FontWeight.Bold
+            BorderThickness: =1
+            RadiusTopLeft: =0
+            RadiusTopRight: =0
+            RadiusBottomLeft: =0
+            RadiusBottomRight: =0
+            Fill: =RGBA(0, 0, 0, 1)
+            Color: =RGBA(255, 255, 255, 1)
+            BorderColor: =RGBA(0, 0, 0, 1)
+            HoverFill: =RGBA(64, 64, 64, 1)
+            HoverColor: =RGBA(255, 255, 255, 1)
+            PressedFill: =RGBA(64, 64, 64, 1)
+            PressedColor: =RGBA(255, 255, 255, 1)
+            Visible: =recFooter.Visible
+      - lblCanEdit:
+          Control: Label
+          Properties:
+            X: =0
+            Y: =0
+            Width: =10
+            Height: =10
+            Text: |-
+              =If(varMode = "evaluator" && varState <> "Submitted" && !IsBlank(varMeRec) && ((";" & varBucket & ";") in (";" & varMyBuckets & ";")), "1", "0")
+            Font: =Font.Arial
+            Size: =10
+            Color: =RGBA(0, 0, 0, 1)
+            Visible: =false

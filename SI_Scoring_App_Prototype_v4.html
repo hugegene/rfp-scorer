@@ -1,0 +1,177 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>SI Scoring – Prototype</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--black:#000;--ink:#404040;--grey:#6E6E6E;--line:#BFBFBF;--soft:#F2F2F2}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;background:var(--soft)}
+button,select{font-family:inherit}.hide{display:none!important}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#000}
+.card{background:#fff;width:360px;padding:36px}
+.brand{font-weight:bold;letter-spacing:3px;font-size:12px;color:var(--grey)}
+h1{font-size:22px;margin:8px 0 24px}
+.lb{display:block;width:100%;margin-bottom:10px;padding:13px;font-size:14px;font-weight:bold;cursor:pointer;background:#fff;border:1px solid #000;text-align:left}
+.lb:hover{background:#000;color:#fff}.lb span{display:block;font-weight:normal;font-size:11px;color:var(--grey);margin-top:3px}
+.lb:hover span{color:var(--line)}
+.note{font-size:11px;color:var(--grey);margin-top:10px;line-height:1.5}
+label{font-size:12px;font-weight:bold;color:var(--ink);display:block;margin-bottom:6px}
+select{width:100%;padding:9px;border:1px solid var(--line);font-size:14px;background:#fff}
+.btn{background:#000;color:#fff;border:0;padding:11px 20px;font-size:14px;font-weight:bold;cursor:pointer}
+.btn:disabled{background:var(--line);cursor:not-allowed}.btn.ghost{background:#fff;color:#000;border:1px solid #000}
+header{background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 28px}
+header .t{font-weight:bold;font-size:16px}header .u{font-size:12px;color:var(--line)}header .u b{color:#fff}
+header a{color:#fff;margin-left:14px;cursor:pointer;text-decoration:underline}
+.badge{font-size:10px;font-weight:bold;padding:2px 8px;margin-left:8px;background:#fff;color:#000}
+.bar{background:#fff;border-bottom:1px solid var(--line);padding:14px 28px;display:flex;gap:20px;align-items:flex-end}
+.bar .f{width:240px}.bar .r{margin-left:auto;font-size:12px;color:var(--ink)}
+.tabs{display:flex;background:#fff;padding:0 28px;border-bottom:1px solid var(--line)}
+.tab{padding:14px 20px;font-size:14px;font-weight:bold;cursor:pointer;border-bottom:3px solid transparent;color:var(--ink)}
+.tab.on{color:#000;border-color:#000}.tab.lock{color:var(--line)}.tab .n{color:var(--grey);margin-right:6px}
+main{padding:24px 28px 100px;max-width:1200px}
+.sec{background:#fff;border:1px solid var(--line);margin-bottom:20px}
+.sec h2{margin:0;padding:13px 18px;font-size:15px;background:#000;color:#fff;display:flex;justify-content:space-between}
+.sec h2 span{font-weight:normal;font-size:12px;color:var(--line)}
+.layers{display:flex}.ll{width:220px;border-right:1px solid var(--line);background:#FAFAFA}
+.li{padding:11px 16px;font-size:13px;cursor:pointer;border-bottom:1px solid #E6E6E6;display:flex;justify-content:space-between;color:var(--ink)}
+.li.on{background:#fff;color:#000;font-weight:bold;border-left:4px solid #000}
+.li .d{font-size:11px;color:var(--grey)}.li .d.ok{color:#000;font-weight:bold}
+.lq{flex:1}.lnav{display:flex;justify-content:space-between;padding:12px 18px;border-top:1px solid #E6E6E6}
+.q{padding:16px 18px;border-bottom:1px solid #E6E6E6}.q:last-child{border-bottom:0}
+.qt{font-size:14px;margin-bottom:4px}.qh{font-size:12px;color:var(--grey);margin-bottom:10px}
+.tag{display:inline-block;font-size:10px;font-weight:bold;padding:2px 6px;border:1px solid var(--grey);color:var(--grey);margin-left:8px;vertical-align:middle}
+.tag.auto{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sc{display:flex;gap:6px}.sc button{width:42px;height:36px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:bold;cursor:pointer}
+.sc button.on{background:#000;color:#fff;border-color:#000}.sc button:disabled{cursor:default}
+.sc.locked button{background:var(--soft);color:var(--line)}.sc.locked button.on{background:var(--ink);color:#fff}
+.lg{font-size:11px;color:var(--grey);margin-top:6px}
+textarea{width:100%;margin-top:10px;border:1px solid var(--line);padding:8px;font-family:inherit;font-size:12px;resize:vertical;min-height:34px}
+textarea:disabled{background:#FAFAFA;color:var(--ink)}
+.frozen{position:relative}.frozen .veil{position:absolute;inset:0;background:rgba(242,242,242,.75);display:flex;justify-content:center;padding-top:80px;z-index:2}
+.veil div{background:#fff;border:1px solid var(--line);padding:18px 26px;text-align:center;font-size:13px;color:var(--ink);height:fit-content}
+.veil b{display:block;font-size:15px;color:#000;margin-bottom:4px}.frozen .sec{filter:grayscale(1);opacity:.6}
+.msg{background:#fff;border:1px solid var(--line);padding:16px 18px;font-size:14px;margin-bottom:20px}
+.msg b{margin-right:6px}
+footer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:12px 28px;display:flex;justify-content:space-between;align-items:center}
+footer .s{font-size:12px;color:var(--ink)}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:12px 22px;font-size:13px;z-index:9}
+</style></head><body>
+
+<div id="login"><div class="card">
+<div class="brand">CLIENT · eCOMMERCE MODERNISATION</div>
+<h1>SI Proposal Scoring</h1>
+<button class="lb" onclick="login(0)">Sign in as Evaluator 1<span>Client · IT</span></button>
+<button class="lb" onclick="login(1)">Sign in as Evaluator 2<span>Client · Business</span></button>
+<button class="lb" onclick="login('admin')">Sign in as Admin<span>Sees all submitted scores</span></button>
+<div class="note">Prototype only. The live app will use secure company sign-in.</div>
+</div></div>
+
+<!-- EVALUATOR -->
+<div id="ev" class="hide">
+<header><div class="t">SI Proposal Scoring</div><div class="u">Signed in as <b id="uName"></b><a onclick="logout()">Sign out</a></div></header>
+<div class="bar"><div class="f"><label>Select SI</label><select id="siSel" onchange="eRender()"></select></div><div class="r" id="prog"></div></div>
+<div class="tabs" id="eTabs"></div><main id="eMain"></main>
+<footer><div class="s" id="foot"></div><div><button class="btn ghost hide" id="cancelBtn" onclick="cancelEdit()">Cancel edit</button> <button class="btn ghost" id="draftBtn" onclick="toast('Draft saved')">Save draft</button> <button class="btn" id="submitBtn" onclick="submitScores()">Submit scores</button></div></footer>
+</div>
+
+<!-- ADMIN -->
+<div id="ad" class="hide">
+<header><div class="t">SI Proposal Scoring<span class="badge">ADMIN</span></div><div class="u">Signed in as <b>Admin</b><a onclick="logout()">Sign out</a></div></header>
+<div class="bar">
+ <div class="f"><label>Select SI</label><select id="aSi" onchange="aRender()"></select></div>
+ <div class="f"><label>Select evaluator</label><select id="aEv" onchange="aRender()"></select></div>
+ <div class="r"><button class="btn ghost" onclick="exportCsv()">Download scores (Excel)</button></div>
+</div>
+<div id="aBody"></div>
+</div>
+
+<script>
+// ---------- CONFIG (placeholders) ----------
+const SIS=["SI 1","SI 2","SI 3","SI 4","SI 5","SI 6"];
+const LAYERS=Array.from({length:9},(_,i)=>"Product layer "+(i+1));
+const BUCKETS=[
+ {id:"tech",name:"Technical",layers:true,lq:["Fit of the proposed product to non-functional requirements","Fit with target architecture and integration approach"],
+  si:[["SI understanding of technical requirements",0],["Quality of the proposed solution design",0],["Integration approach and key technical risks",0],["Number of RFP technical requirements confirmed as met",1]]},
+ {id:"func",name:"Functional",layers:true,lq:["Fit of the proposed product to functional requirements","Level of customisation needed"],
+  si:[["SI understanding of functional requirements",0],["How the SI will deliver the functional scope",0],["% of functional requirements met out-of-the-box",1]]},
+ {id:"ai",name:"AI Readiness",layers:true,lq:["AI capabilities built into the product","Maturity of the product AI roadmap"],
+  si:[["How the SI uses AI in delivery",0],["How AI use is reflected in effort and price",0]]},
+ {id:"del",name:"Delivery",layers:false,si:[["Delivery methodology and approach",0],["Plan, team and governance",0],["Risk management and transfer",0],["Proposed timeline meets client launch dates",1]]},
+ {id:"ref",name:"Customer References",layers:false,si:[["Track record on comparable eCommerce programmes",0],["Feedback from reference calls",0]]}
+];
+const USERS=[{n:"Evaluator 1",t:"Client · IT",a:["tech","func","ai","del"]},{n:"Evaluator 2",t:"Client · Business",a:["func","ai","ref"]}];
+const LEGEND="0 Not addressed · 1 Poor · 2 Weak · 3 Adequate · 4 Strong · 5 Excellent";
+// ---------- STATE ----------
+let uid=0,eB="tech",aB="tech",layerIdx={},scores={},comms={},submitted={},editing={},snapS={},snapC={},subTime={};
+const SS=()=>mode_admin?snapS:scores,CC=()=>mode_admin?snapC:comms;
+function snapshot(u,s){const p=key(u,s)+'|';for(const k in snapS)if(k.startsWith(p))delete snapS[k];for(const k in snapC)if(k.startsWith(p))delete snapC[k];
+ for(const k in scores)if(k.startsWith(p))snapS[k]=scores[k];for(const k in comms)if(k.startsWith(p))snapC[k]=comms[k];
+ subTime[key(u,s)]=new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}
+const key=(...p)=>p.join("|");
+siSel.innerHTML=aSi.innerHTML=SIS.map(s=>`<option>${s}</option>`).join("");
+aEv.innerHTML=USERS.map((u,i)=>`<option value="${i}">${u.n} (${u.t})</option>`).join("");
+function autoVal(si,k){let h=0;for(const c of si+k)h=(h*31+c.charCodeAt(0))%997;return h%3+3}
+function qKeys(b){let q=[];if(b.layers)LAYERS.forEach((l,li)=>b.lq.forEach((x,qi)=>q.push(key(b.id,"L"+li,qi))));b.si.forEach((x,qi)=>{if(!x[1])q.push(key(b.id,"S",qi))});return q}
+// demo data: Evaluator 1 submitted SI 1–3, Evaluator 2 submitted SI 1
+(function(){const notes=["Clear and well evidenced","Generic response, limited client specifics","Gaps in integration detail"];
+ [[0,["SI 1","SI 2","SI 3"]],[1,["SI 1"]]].forEach(([u,list])=>list.forEach(s=>{submitted[key(u,s)]=true;
+  BUCKETS.filter(b=>USERS[u].a.includes(b.id)).forEach(b=>qKeys(b).forEach(k=>{let h=0;for(const c of s+k+u)h=(h*17+c.charCodeAt(0))%1009;
+   scores[key(u,s,k)]=h%4+2;if(h%5==0)comms[key(u,s,k)]=notes[h%3]}));snapshot(u,s);subTime[key(u,s)]='04 Dec, 10:00'}))})();
+
+function login(w){document.getElementById("login").classList.add("hide");
+ if(w==="admin"){ad.classList.remove("hide");aRender()}else{uid=w;uName.textContent=USERS[w].n+" ("+USERS[w].t+")";eB="tech";ev.classList.remove("hide");eRender()}}
+function logout(){ev.classList.add("hide");ad.classList.add("hide");document.getElementById("login").classList.remove("hide")}
+
+// ---------- shared scoring view ----------
+function tabsHtml(u,cur,fn){return BUCKETS.map((b,i)=>{const acc=USERS[u].a.includes(b.id);
+ return `<div class="tab ${b.id==cur?'on':''} ${acc?'':'lock'}" onclick="${fn}('${b.id}')"><span class="n">${i+1}</span>${b.name}${acc?'':' 🔒'}</div>`}).join("")}
+function bucketHtml(u,s,bid,ro,mode){const b=BUCKETS.find(x=>x.id==bid);let h="";const lk=mode+bid;
+ if(b.layers){const li=layerIdx[lk]||0;
+  h+=`<div class="sec"><h2>A. Product fit – by product layer<span>1–2 questions per layer</span></h2><div class="layers"><div class="ll">`+
+  LAYERS.map((l,i)=>{const n=b.lq.filter((q,qi)=>SS()[key(u,s,b.id,"L"+i,qi)]!==undefined).length;
+   return `<div class="li ${i==li?'on':''}" onclick="setLayer('${lk}',${i},'${mode}')">${l}<span class="d ${n==b.lq.length?'ok':''}">${n==b.lq.length?'✓':n+'/'+b.lq.length}</span></div>`}).join("")+
+  `</div><div class="lq"><div class="q" style="background:#FAFAFA;font-weight:bold">${LAYERS[li]}</div>`+b.lq.map((q,qi)=>qHtml(u,s,key(b.id,"L"+li,qi),q,false,ro)).join("")+
+  `<div class="lnav"><button class="btn ghost" ${li==0?'disabled':''} onclick="setLayer('${lk}',${li-1},'${mode}')">← Previous layer</button><button class="btn ghost" ${li==8?'disabled':''} onclick="setLayer('${lk}',${li+1},'${mode}')">Next layer →</button></div></div></div></div>`}
+ h+=`<div class="sec"><h2>${b.layers?'B. ':''}SI understanding<span>Max 4–5 questions</span></h2>`+b.si.map((q,qi)=>qHtml(u,s,key(b.id,"S",qi),q[0],q[1],ro)).join("")+`</div>`;
+ return h}
+function qHtml(u,s,k,text,auto,ro){const full=key(u,s,k),v=auto?autoVal(s,k):SS()[full],dis=auto||ro;
+ if(ro&&!auto&&!CC()[full]&&mode_admin)var noC=true;
+ return `<div class="q"><div class="qt">${text}${auto?'<span class="tag auto">AUTO-POPULATED · LOCKED</span>':'<span class="tag">EVALUATOR INPUT</span>'}</div>
+ <div class="qh">${auto?'Calculated from the SI response; same for all evaluators.':'Score based on the SI proposal and RFP response.'}</div>
+ <div class="sc ${auto?'locked':''}">${[0,1,2,3,4,5].map(n=>`<button ${dis?'disabled':''} class="${v===n?'on':''}" onclick="setS('${k}',${n})">${n}</button>`).join("")}</div>
+ <div class="lg">${LEGEND}</div>${auto||noC?'':`<textarea placeholder="Comment / rationale (optional)" ${dis?'disabled':''} onchange="comms['${full}']=this.value">${CC()[full]||''}</textarea>`}</div>`}
+let mode_admin=false;
+function setLayer(lk,i,m){layerIdx[lk]=i;m=="a"?aRender():eRender()}
+
+// ---------- evaluator ----------
+function eTab(b){eB=b;eRender()}
+function eRender(){mode_admin=false;const s=siSel.value,u=uid,sub=!!submitted[key(u,s)],ed=!!editing[key(u,s)],locked=sub&&!ed,acc=USERS[u].a.includes(eB);
+ eTabs.innerHTML=tabsHtml(u,eB,"eTab");const h=bucketHtml(u,s,eB,!acc||locked,"e");
+ eMain.innerHTML=(locked?`<div class="msg">✓ Scores for ${s} submitted on ${subTime[key(u,s)]}. Select <b>Edit scores</b> to change and resubmit.</div>`:ed?`<div class="msg">✎ Editing scores for ${s}. Your last submission stays with the Admin until you resubmit.</div>`:"")+
+  (acc?h:`<div class="frozen"><div class="veil"><div><b>🔒 Frozen</b>You are not assigned to score ${BUCKETS.find(x=>x.id==eB).name}.</div></div>${h}</div>`);
+ const mine=BUCKETS.filter(x=>USERS[u].a.includes(x.id));let t=0,d=0;
+ mine.forEach(b=>{const q=qKeys(b);t+=q.length;d+=q.filter(k=>scores[key(u,s,k)]!==undefined).length});
+ prog.innerHTML=`Progress for <b>${s}</b>: ${d} / ${t} questions scored`;foot.textContent="Your buckets: "+mine.map(x=>x.name).join(", ");
+ submitBtn.textContent=locked?"Edit scores":ed?"Resubmit scores":"Submit scores";cancelBtn.classList.toggle('hide',!ed);draftBtn.classList.toggle('hide',locked)}
+function setS(k,n){scores[key(uid,siSel.value,k)]=n;eRender()}
+function submitScores(){const s=siSel.value,k=key(uid,s);
+ if(submitted[k]&&!editing[k]){editing[k]=true;eRender();return}
+ const re=submitted[k];submitted[k]=true;editing[k]=false;snapshot(uid,s);toast(re?`Scores for ${s} resubmitted`:`Scores for ${s} submitted`);eRender()}
+function cancelEdit(){const s=siSel.value,k=key(uid,s),p=k+'|';
+ for(const x in scores)if(x.startsWith(p))delete scores[x];for(const x in comms)if(x.startsWith(p))delete comms[x];
+ for(const x in snapS)if(x.startsWith(p))scores[x]=snapS[x];for(const x in snapC)if(x.startsWith(p))comms[x]=snapC[x];editing[k]=false;toast('Changes discarded');eRender()}
+
+// ---------- admin ----------
+function aTab(b){aB=b;aRender()}
+function aRender(){mode_admin=true;const s=aSi.value,u=+aEv.value,ev=USERS[u];
+ if(!submitted[key(u,s)]){aBody.innerHTML=`<main><div class="msg"><b>${ev.n}</b>has not submitted scores for ${s} yet.</div></main>`;return}
+ if(!ev.a.includes(aB))aB=ev.a[0];
+ aBody.innerHTML=`<div class="tabs">${tabsHtml(u,aB,"aTab")}</div><main><div class="msg"><b>✓ ${ev.n}</b>has submitted scores for ${s} (last submitted ${subTime[key(u,s)]}). View only.${editing[key(u,s)]?' Evaluator is currently editing – showing last submitted scores.':''}</div>`+
+  (ev.a.includes(aB)?bucketHtml(u,s,aB,true,"a"):"")+`</main>`;
+ // locked tabs not clickable in admin
+ aBody.querySelectorAll(".tab.lock").forEach(t=>t.onclick=null)}
+function exportCsv(){const rows=[["SI","Evaluator","Team","Bucket","Segment","Product layer","Question","Type","Score","Comment"]];
+ SIS.forEach(S=>USERS.forEach((ev,u)=>{if(!submitted[key(u,S)])return;BUCKETS.filter(b=>ev.a.includes(b.id)).forEach(b=>{
+  if(b.layers)LAYERS.forEach((l,li)=>b.lq.forEach((q,qi)=>{const k=key(u,S,b.id,"L"+li,qi);rows.push([S,ev.n,ev.t,b.name,"Product fit",l,q,"Evaluator",snapS[k]??"",snapC[k]||""])}));
+  b.si.forEach((q,qi)=>{const k=key(u,S,b.id,"S",qi);rows.push([S,ev.n,ev.t,b.name,"SI understanding","",q[0],q[1]?"Auto":"Evaluator",q[1]?autoVal(S,key(b.id,"S",qi)):(snapS[k]??""),snapC[k]||""])})})}));
+ const csv="\ufeff"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="SI_scores_submitted.csv";a.click();toast("Download started")}
+function toast(m){const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+</script></body></html>
